@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>圆与正方形面积探索器（π=3.14，r=1–20，放大小半径）</title>
+  <style>
+    :root{
+      --bg:#ffffff;
+      --deep-blue:#0B57A4;
+      --mid-blue:#1E90FF;
+      --green:#10B981;
+      --muted:#6B7280;
+      --panel-border:#E6EEF8;
+      --card:#FAFDFF;
+      --shadow: 0 6px 18px rgba(11,87,164,0.06);
+      --glass: rgba(16,185,129,0.04);
+      font-family: "PingFang SC","Microsoft Yahei", system-ui, -apple-system, Roboto, Arial;
+    }
+    html,body{height:100%;margin:0;background:var(--bg);color:#0f172a;}
+    .wrap{max-width:1100px;margin:18px auto;padding:12px;box-sizing:border-box}
+    .card{background:var(--card);border:1px solid var(--panel-border);border-radius:10px;box-shadow:var(--shadow);padding:12px}
+    .row{display:flex;gap:12px;align-items:stretch}
+    .col{flex:1}
+    .top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;}
+    .top .left, .top .right{display:flex;gap:12px;align-items:center}
+    .modeBadge{padding:8px 12px;border-radius:8px;font-weight:700;color:#fff}
+    .modeCircle{background:var(--green)}
+    .modeSquare{background:var(--deep-blue)}
+    .metric{min-width:120px;padding:10px;border-radius:8px;background:#fff;border:1px solid #f0f6ff;text-align:center}
+    .metric .label{font-size:12px;color:var(--muted);margin-bottom:6px}
+    .metric .value{font-weight:700;font-size:18px;font-family:monospace}
+    /* 更大的视觉区 */
+    .visual{display:flex;justify-content:center;align-items:center;height:600px;margin-bottom:12px;position:relative}
+    .svgWrap{width:100%;max-width:980px;height:100%;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#ffffff,#fbfdff);border-radius:10px;border:1px solid #eef6ff;position:relative}
+    svg{width:98%;height:98%}
+    .badge{position:absolute;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.95);border:1px solid #eef6ff;font-family:monospace;
+      box-shadow:0 6px 18px rgba(20,30,60,0.06)}
+    .badge.square{left:18%;top:18%;color:var(--deep-blue);border-left:4px solid var(--deep-blue)}
+    .badge.circle{right:18%;top:18%;color:var(--green);border-left:4px solid var(--green)}
+    .hintSmall{position:absolute;left:12px;bottom:10px;font-size:13px;color:var(--muted)}
+    #shapeGroup{transition: transform 500ms cubic-bezier(.2,.8,.2,1), opacity 420ms}
+    circle, rect{transition: all 420ms cubic-bezier(.2,.8,.2,1); cursor:pointer }
+    .controls{display:flex;gap:12px;align-items:center;margin-top:6px;flex-wrap:wrap}
+    .controls .rangeWrap{flex:1;display:flex;align-items:center;gap:8px}
+    input[type=range]{width:100%}
+    input[type=number]{width:88px;padding:7px;border-radius:8px;border:1px solid #e6f0ff}
+    .btn{padding:8px 12px;border-radius:8px;border:none;background:var(--mid-blue);color:#fff;font-weight:700;cursor:pointer}
+    .btn.ghost{background:#fff;color:var(--mid-blue);border:1px solid #e6f0ff}
+    .btn:disabled{opacity:0.5;cursor:not-allowed}
+    .small{font-size:13px;color:var(--muted)}
+    .tableWrap{margin-top:12px;overflow:auto}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    th,td{padding:10px;border-bottom:1px solid #f1f6ff;text-align:center}
+    th{background:#f8fbff;color:var(--muted);cursor:pointer; position:sticky; top:0}
+    th.sort-asc::after{content:' ▲';font-size:12px}
+    th.sort-desc::after{content:' ▼';font-size:12px}
+    tr.highlight{background:linear-gradient(90deg, rgba(30,144,255,0.06), rgba(16,185,129,0.02))}
+    @media (max-width:980px){
+      .visual{height:520px}
+    }
+    @media (max-width:640px){
+      .visual{height:440px}
+      svg{width:98%;height:85%}
+      .metric{min-width:100px}
+      .row{flex-direction:column}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card top" id="topCard">
+      <div class="left">
+        <div id="modeBadge" class="modeBadge modeSquare">模式：外方内圆</div>
+        <div class="metric">
+          <div class="label">半径 r</div>
+          <div id="topR" class="value">20</div>
+        </div>
+        <div class="metric">
+          <div class="label">正方形边长 a</div>
+          <div id="topA" class="value">40</div>
+        </div>
+      </div>
+      <div class="right">
+        <div class="small">提示：r 范围 1–20，点击图形测量面积。</div>
+      </div>
+    </div>
+
+    <div class="card visual">
+      <div class="svgWrap" id="svgWrap">
+        <svg viewBox="-150 -120 300 240" preserveAspectRatio="xMidYMid meet">
+          <g id="shapeGroup" transform="translate(0,0)">
+            <rect id="square" x="-40" y="-40" width="80" height="80" fill="rgba(30,144,255,0.07)" stroke="var(--deep-blue)" stroke-width="3" rx="4"></rect>
+            <circle id="circle" cx="0" cy="0" r="20" fill="rgba(16,185,129,0.06)" stroke="var(--green)" stroke-width="3"></circle>
+          </g>
+        </svg>
+        <div id="squareBadge" class="badge square" style="display:none">正方形面积 = <span id="sqAreaTxt">-</span></div>
+        <div id="circleBadge" class="badge circle" style="display:none">圆面积 = <span id="cAreaTxt">-</span></div>
+        <div class="hintSmall">点击蓝色正方形或绿色圆形进行测量</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button id="btnModeSquareOuter" class="btn">外方内圆</button>
+          <button id="btnModeCircleOuter" class="btn ghost">外圆内方</button>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button id="compareBtn" class="btn ghost" disabled>比较</button>
+          <button id="recordBtn" class="btn" disabled>记录本次数据</button>
+          <button id="exportBtn" class="btn ghost">导出数据 (.txt)</button>
+        </div>
+      </div>
+
+      <div class="controls" style="margin-top:12px">
+        <div class="rangeWrap">
+          <div class="small" style="min-width:56px">半径 r</div>
+          <!-- 范围 1–20，步长 1 -->
+          <input id="rRange" type="range" min="1" max="20" step="1" value="10">
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input id="rInput" type="number" min="1" max="20" step="1" value="10" />
+          <div class="small">单位任意（相对值）</div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;display:flex;flex-direction:column">
+        <div style="font-weight:700;color:var(--muted);margin-bottom:8px">
+          探索记录表格 — 点击“圆:方”列进行排序
+        </div>
+        <div class="tableWrap card" style="padding:8px;">
+          <table id="logTable">
+            <thead>
+              <tr>
+                <th data-key="idx">#</th>
+                <th data-key="r">r</th>
+                <th data-key="areaSquare">正方形面积</th>
+                <th data-key="areaCircle">圆面积</th>
+                <th data-key="diff">面积差（绝对值）</th>
+                <th data-key="ratio">圆:方</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      mode: 'square-outer',
+      r: 10,
+      measured: { square:false, circle:false },
+      lastValues: { areaSquare: null, areaCircle: null, diff:null, ratio:null },
+      logs: [],
+      sortState: { key: null, dir: 1 }
+    };
+
+    const modeBadge = document.getElementById('modeBadge');
+    const topR = document.getElementById('topR');
+    const topA = document.getElementById('topA');
+    const square = document.getElementById('square');
+    const circle = document.getElementById('circle');
+    const squareBadge = document.getElementById('squareBadge');
+    const circleBadge = document.getElementById('circleBadge');
+    const sqAreaTxt = document.getElementById('sqAreaTxt');
+    const cAreaTxt = document.getElementById('cAreaTxt');
+    const btnModeSquareOuter = document.getElementById('btnModeSquareOuter');
+    const btnModeCircleOuter = document.getElementById('btnModeCircleOuter');
+    const rRange = document.getElementById('rRange');
+    const rInput = document.getElementById('rInput');
+    const compareBtn = document.getElementById('compareBtn');
+    const recordBtn = document.getElementById('recordBtn');
+    const exportBtn = document.getElementById('exportBtn');
+    const logTableBody = document.querySelector('#logTable tbody');
+    const shapeGroup = document.getElementById('shapeGroup');
+
+    const PI = 3.14; // 固定 π
+
+    // 极简数值显示
+    function fmtTrim(n, decimals=6){
+      if(!Number.isFinite(n)) return String(n);
+      let s = Number(n).toFixed(decimals);
+      s = s.replace(/0+$/,'').replace(/\.$/,'');
+      return s === '' ? '0' : s;
+    }
+    function fmtShort(n){ return fmtTrim(n, 4); }
+    function fmt(n){ return fmtTrim(n, 6); }
+
+    function computeA(r, mode){
+      return (mode === 'square-outer') ? 2 * r : Math.SQRT2 * r;
+    }
+    function computeAreas(r, mode){
+      const a = computeA(r, mode);
+      const areaSquare = a * a;
+      const areaCircle = PI * r * r;
+      const diff = Math.abs(areaCircle - areaSquare);
+      const ratio = areaCircle / areaSquare;
+      return { r, a, areaSquare, areaCircle, diff, ratio };
+    }
+
+    function updateTopAndVisual(animate=true){
+      const r = state.r;
+      const a = computeA(r, state.mode);
+      topR.textContent = fmtShort(r);
+      topA.textContent = fmtShort(a);
+
+      // —— 放大小半径可视尺寸 ——
+      // 使用仿射缩放：visualR = base + factor * r
+      // 让 r=1 时也足够大；r=20 不溢出视窗（viewBox 高度 ~240）
+      const base = 36;      // 基础半径（SVG 单位）
+      const factor = 3;     // 每增 1 的增量
+      const visualR = base + factor * r;       // r=1 -> 39, r=20 -> 96
+      const visualA = (state.mode === 'square-outer') ? 2 * visualR : Math.SQRT2 * visualR;
+
+      const w = visualA, h = visualA;
+      square.setAttribute('width', w);
+      square.setAttribute('height', h);
+      square.setAttribute('x', -w/2);
+      square.setAttribute('y', -h/2);
+      circle.setAttribute('r', visualR);
+
+      if(state.mode === 'square-outer'){
+        shapeGroup.appendChild(square);
+        shapeGroup.appendChild(circle);
+      } else {
+        shapeGroup.appendChild(circle);
+        shapeGroup.appendChild(square);
+      }
+      modeBadge.textContent = (state.mode === 'square-outer') ? '模式：外方内圆' : '模式：外圆内方';
+      modeBadge.className = 'modeBadge ' + ((state.mode === 'square-outer') ? 'modeSquare' : 'modeCircle');
+
+      if(animate){
+        shapeGroup.style.transform = 'scale(1.03)';
+        shapeGroup.style.opacity = '0.98';
+        setTimeout(()=>{ shapeGroup.style.transform = 'scale(1)'; shapeGroup.style.opacity = '1'; }, 360);
+      }
+    }
+
+    function clearMeasurementsOnRChange(){
+      state.measured.square = false;
+      state.measured.circle = false;
+      state.lastValues = { areaSquare:null, areaCircle:null, diff:null, ratio:null };
+      squareBadge.style.display = 'none';
+      circleBadge.style.display = 'none';
+      sqAreaTxt.textContent = '-';
+      cAreaTxt.textContent = '-';
+      compareBtn.disabled = true;
+      recordBtn.disabled = true;
+    }
+
+    // r 范围 1–20，步长 1
+    rRange.addEventListener('input', (e)=>{
+      const v = Math.max(1, Math.min(20, Number(e.target.value)));
+      state.r = v;
+      rInput.value = v;
+      updateTopAndVisual(false);
+      clearMeasurementsOnRChange();
+    });
+    rInput.addEventListener('change', (e)=>{
+      let v = Number(e.target.value);
+      if(!Number.isFinite(v)) v = state.r;
+      v = Math.round(Math.max(1, Math.min(20, v)));
+      state.r = v;
+      rInput.value = v;
+      rRange.value = v;
+      updateTopAndVisual(false);
+      clearMeasurementsOnRChange();
+    });
+
+    square.addEventListener('click', ()=>{
+      const res = computeAreas(state.r, state.mode);
+      state.measured.square = true;
+      state.lastValues.areaSquare = res.areaSquare;
+      sqAreaTxt.textContent = fmt(res.areaSquare);
+      squareBadge.style.display = 'block';
+      if(state.measured.square && state.measured.circle) compareBtn.disabled = false;
+    });
+    circle.addEventListener('click', ()=>{
+      const res = computeAreas(state.r, state.mode);
+      state.measured.circle = true;
+      state.lastValues.areaCircle = res.areaCircle;
+      cAreaTxt.textContent = fmt(res.areaCircle);
+      circleBadge.style.display = 'block';
+      if(state.measured.square && state.measured.circle) compareBtn.disabled = false;
+    });
+
+    btnModeSquareOuter.addEventListener('click', ()=>{
+      state.mode = 'square-outer';
+      btnModeSquareOuter.classList.remove('ghost');
+      btnModeCircleOuter.classList.add('ghost');
+      updateTopAndVisual(true);
+      clearMeasurementsOnRChange();
+    });
+    btnModeCircleOuter.addEventListener('click', ()=>{
+      state.mode = 'circle-outer';
+      btnModeCircleOuter.classList.remove('ghost');
+      btnModeSquareOuter.classList.add('ghost');
+      updateTopAndVisual(true);
+      clearMeasurementsOnRChange();
+    });
+
+    compareBtn.addEventListener('click', ()=>{
+      if(!(state.measured.square && state.measured.circle)) return;
+      const res = computeAreas(state.r, state.mode);
+      state.lastValues.diff = res.diff;
+      state.lastValues.ratio = res.ratio;
+      const info = `差 = ${fmt(res.diff)}, 圆:方 = ${fmt(res.ratio)}`;
+      const prev = modeBadge.textContent;
+      modeBadge.textContent = (state.mode === 'square-outer') ? `外方内圆 · ${info}` : `外圆内方 · ${info}`;
+      setTimeout(()=>{ modeBadge.textContent = prev; }, 4000);
+      recordBtn.disabled = false;
+    });
+
+    recordBtn.addEventListener('click', ()=>{
+      if(state.lastValues.areaSquare == null || state.lastValues.areaCircle == null || state.lastValues.ratio == null){
+        alert('请先完成测量并点击【比较】计算面积差与比值，再记录。');
+        return;
+      }
+      const row = {
+        idx: state.logs.length + 1,
+        r: state.r,
+        areaSquare: state.lastValues.areaSquare,
+        areaCircle: state.lastValues.areaCircle,
+        diff: state.lastValues.diff,
+        ratio: state.lastValues.ratio
+      };
+      state.logs.push(row);
+      appendRowToTable(row);
+      setTimeout(()=>{
+        const trs = logTableBody.querySelectorAll('tr');
+        if(trs.length) trs[trs.length-1].classList.add('highlight');
+        setTimeout(()=>{ if(trs.length) trs[trs.length-1].classList.remove('highlight'); },1200);
+      },50);
+    });
+
+    function appendRowToTable(row){
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${row.idx}</td>
+        <td>${fmt(row.r)}</td>
+        <td>${fmt(row.areaSquare)}</td>
+        <td>${fmt(row.areaCircle)}</td>
+        <td>${fmt(row.diff)}</td>
+        <td>${fmt(row.ratio)}</td>`;
+      logTableBody.appendChild(tr);
+    }
+
+    document.querySelectorAll('#logTable thead th').forEach(th=>{
+      th.addEventListener('click', ()=>{
+        const key = th.dataset.key;
+        if(!key) return;
+        if(state.sortState.key === key) state.sortState.dir *= -1;
+        else { state.sortState.key = key; state.sortState.dir = -1; }
+        sortLogs();
+        document.querySelectorAll('#logTable thead th').forEach(h=>h.classList.remove('sort-asc','sort-desc'));
+        th.classList.add(state.sortState.dir === 1 ? 'sort-asc' : 'sort-desc');
+      });
+    });
+
+    function sortLogs(){
+      const key = state.sortState.key;
+      if(!key) return;
+      state.logs.sort((a,b)=>{
+        const va = Number(a[key]);
+        const vb = Number(b[key]);
+        return (state.sortState.dir === 1) ? (va - vb) : (vb - va);
+      });
+      logTableBody.innerHTML = '';
+      state.logs.forEach((r,i)=>{ r.idx = i+1; appendRowToTable(r); });
+    }
+
+    exportBtn.addEventListener('click', ()=>{
+      if(state.logs.length === 0) { alert('当前没有记录数据'); return; }
+      const header = ['#','r','正方形面积','圆面积','面积差','圆:方'].join('\\t');
+      const lines = state.logs.map(r => [
+        r.idx, fmt(r.r), fmt(r.areaSquare), fmt(r.areaCircle), fmt(r.diff), fmt(r.ratio)
+      ].join('\\t'));
+      const content = [header, ...lines].join('\\n');
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'area_experiments_r1-20_affine_big.txt';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    function init(){
+      rRange.value = state.r;
+      rInput.value = state.r;
+      btnModeSquareOuter.classList.add('btn');
+      btnModeCircleOuter.classList.add('ghost');
+      updateTopAndVisual(false);
+      clearMeasurementsOnRChange();
+    }
+    init();
+  </script>
+</body>
+</html>
